@@ -1,144 +1,183 @@
 # Personal CV Website
 
-A modern, responsive personal CV/resume website built with Next.js, TypeScript, and TailwindCSS.
+A portfolio/CV website built with Next.js App Router, TypeScript, and Tailwind CSS.
 
-## Features
+## Stack and Architecture
 
-- Clean, responsive design
-- Built with Next.js 14
-- Styled with TailwindCSS
-- UI components from Radix UI
-- TypeScript for type safety
-- GitHub Avatar integration that automatically updates with your GitHub profile
-- Apple-inspired typography system with responsive text scaling
+- Framework: Next.js `15.2.8` (App Router)
+- Language: TypeScript (strict mode enabled in `tsconfig.json`)
+- Styling: Tailwind CSS v4 + custom theme files in `app/*.css`
+- UI primitives: Radix UI + shadcn/ui components in `components/ui`
+- Animation: Framer Motion
+
+Core codepaths:
+
+- `app/layout.tsx`: Root layout, global fonts, global CSS, theme provider wiring
+- `app/page.tsx`: Main portfolio page and data-driven sections (projects, work experience, contact entry points)
+- `app/api/github-avatar/route.ts`: Public avatar endpoint used by the client
+- `lib/github.ts`: GitHub profile fetch helper used by avatar features
+- `contexts/ThemeContext.tsx`: Light/dark theme state persistence and HTML class updates
+- `hooks/useGitHubAvatar.ts`: Client workflow that calls avatar API and updates favicon
+
+## Public Interfaces
+
+### Routes
+
+| Route | Type | Purpose | Source |
+| --- | --- | --- | --- |
+| `/` | Page | Main CV/portfolio UI | `app/page.tsx` |
+| `/new-york-demo` | Page | Theme showcase entry | `app/new-york-demo/page.tsx` |
+| `/terminal-ui` | Page | Terminal-style UI component showcase | `app/terminal-ui/page.tsx` |
+| `/color-palette` | Page | Color palette showcase | `app/color-palette/page.tsx` |
+| `/typography-demo` | Page | Typography system showcase | `app/typography-demo/page.tsx` |
+| `/api/github-avatar?username=<github-handle>` | API `GET` | Downloads avatar and writes `public/github-avatar.png` and `public/favicon.ico` | `app/api/github-avatar/route.ts` |
+
+### UI and Hook Contracts
+
+`GitHubAvatar` component (`components/GitHubAvatar.tsx`):
+
+```tsx
+<GitHubAvatar username="frankwrk" className="h-12 w-12" fallback="FF" />
+```
+
+`useGitHubAvatar` hook (`hooks/useGitHubAvatar.ts`):
+
+```ts
+const { isLoading, error, avatarUrl, faviconUrl, refreshAvatar } = useGitHubAvatar("frankwrk");
+```
+
+`ThemeContext` API (`contexts/ThemeContext.tsx`):
+
+- `theme`: `"light" | "dark" | "system"` (current implementation toggles between light and dark)
+- `toggleTheme()`: switches light/dark
+- `setTheme(theme)`: explicit setter
 
 ## Getting Started
 
 ### Prerequisites
 
-- Node.js (version 18 or higher recommended)
-- npm or yarn
+- Node.js 18+
+- npm
 
-### Installation
+### Install and Run
 
-1. Clone the repository
 ```bash
-git clone https://github.com/your-username/personal-cv.git
-cd personal-cv
-```
-
-2. Install dependencies
-```bash
-npm install --legacy-peer-deps
-# or
-yarn install
-```
-
-3. Run the development server
-```bash
-# Standard development server
+npm ci
 npm run dev
-# or
-yarn dev
-
-# With Turbopack for faster development (recommended)
-npm run dev:turbo
-# or
-yarn dev:turbo
 ```
 
-4. Open [http://localhost:3000](http://localhost:3000) in your browser to view the website.
+For Turbopack:
 
-## Building for Production
+```bash
+npm run dev:turbo
+```
+
+Open `http://localhost:3000`.
+
+### Build and Start
 
 ```bash
 npm run build
-# or
-yarn build
+npm run start
 ```
 
-## Development with Turbopack
+## Common Developer Workflows
 
-This project supports Turbopack, a new incremental bundler optimized for JavaScript and TypeScript, written in Rust, and built into Next.js. Turbopack offers significantly faster refresh and build times during development.
+### 1. Update owner profile and social links
 
-To use Turbopack:
+1. Edit header contact links and profile text in `app/page.tsx`.
+2. Edit mobile links in `components/MobileMenu.tsx`.
+3. Replace placeholder/fallback values (`your.email@example.com`, `yourprofile`, `yourusername`) before shipping.
+
+### 2. Update project and work history content
+
+1. Edit `projects` and `workExperiences` arrays in `app/page.tsx`.
+2. Update image assets in `public/`.
+3. Validate project modal behavior in `components/ProjectModal.tsx`.
+
+### 3. GitHub avatar + favicon refresh
+
+Flow:
+
+1. `useGitHubAvatar(username)` calls `/api/github-avatar`.
+2. API route fetches user profile via `fetchGitHubProfile()`.
+3. API route downloads the avatar and writes:
+   - `public/github-avatar.png`
+   - `public/favicon.ico`
+4. Hook rewrites `<link rel="icon">` in the document to force refresh.
+
+To change the GitHub user, update:
+
+```ts
+const githubUsername = "frankwrk";
+```
+
+in `app/page.tsx`.
+
+### 4. Theme behavior
+
+- Theme state is stored in `localStorage` key `theme`.
+- `ThemeContext` updates `<html>` classes (`light` / `dark`) and a `data-theme` attribute.
+- `ThemeToggle` consumes `toggleTheme()` and is mounted in header/mobile header.
+
+## Operational Runbook
+
+### Dependency and Security Maintenance
+
+Recent maintenance has focused on dependency/security updates (see `package.json` history). Recommended weekly routine:
 
 ```bash
-npm run dev:turbo
-# or
-yarn dev:turbo
+npm outdated
+npm audit
+npm run build
 ```
 
-Benefits of Turbopack:
-- Up to 10x faster startup times compared to webpack
-- Significantly faster refresh rates during development
-- More efficient hot module replacement (HMR)
-- Lower memory usage
+When upgrading a dependency:
 
-## Deployment
+```bash
+npm install <package>@latest
+npm run build
+```
 
-The project can be easily deployed to Vercel, Netlify, or any other platform that supports Next.js.
+### Pre-release Validation Checklist
 
-## GitHub Avatar Integration
+```bash
+npm run dev
+npm run build
+```
 
-This website includes a feature that automatically pulls your profile picture from GitHub:
+Manual verification:
 
-1. The avatar displayed next to your name comes directly from your GitHub profile
-2. When you update your GitHub profile picture, your website avatar updates automatically
-3. The website's favicon is also set to your GitHub profile picture
-4. A local copy of your GitHub avatar is stored for use as the favicon
+- Main route `/` renders in light and dark mode
+- Modal flows open/close: contact, project details, mobile menu
+- `/api/github-avatar?username=<valid-user>` returns success JSON
+- Demo routes load: `/new-york-demo`, `/terminal-ui`, `/color-palette`, `/typography-demo`
 
-To configure your GitHub username:
+## Troubleshooting and Pitfalls
 
-1. Open `app/page.tsx`
-2. Find the line with `const githubUsername = "frankwrk";`
-3. Replace `frankwrk` with your own GitHub username
+- Avatar API returns `400`: missing `username` query parameter.
+- Avatar API returns `500`: upstream GitHub fetch failed or file write failed in the runtime environment.
+- Contact modal has no submit handler in `components/ContactFormModal.tsx`:
+  - it is currently UI-only and does not send email/store messages.
+- Mobile menu uses placeholder links in `components/MobileMenu.tsx`:
+  - update these to real profile/contact values.
+- `next.config.mjs` currently sets:
+  - `eslint.ignoreDuringBuilds = true`
+  - `typescript.ignoreBuildErrors = true`
+  - builds can pass with lint/type issues; run checks locally when tightening quality gates.
 
 ## Typography System
 
-This website features an Apple-inspired typography system designed for optimal readability and aesthetics across all devices:
+The typography utilities are defined in `app/typography.css` and demonstrated at `/typography-demo`.
 
-### Features
+Examples:
 
-- Responsive font sizes using CSS clamp() for fluid typography
-- Consistent type hierarchy modeled after Apple's design language
-- Display, Heading, Body, and UI text styles
-- Font weight and letter spacing utilities
-- Optimized for readability on all screen sizes
-
-### Usage
-
-The typography system provides ready-to-use CSS classes:
-
-```jsx
-// Display Typography (for large headlines)
+```tsx
 <h1 className="display-1">Headline</h1>
-<h2 className="display-2">Headline</h2>
-<h3 className="display-3">Headline</h3>
-
-// Heading Typography
 <h2 className="heading-1">Section Heading</h2>
-<h3 className="heading-2">Subsection Heading</h3>
-<h4 className="heading-3">Minor Heading</h4>
-
-// Body Typography
-<p className="body-lg">Larger body text</p>
 <p className="body">Standard body text</p>
-<p className="body-sm">Smaller body text</p>
-
-// UI Typography
-<label className="ui-label">Form Label</label>
-<button className="ui-button">Button</button>
-<figcaption className="ui-caption">Image Caption</figcaption>
+<p className="body font-bold tracking-wide">Customized text</p>
 ```
-
-You can also use utility classes for font weights and letter spacing:
-
-```jsx
-<p className="body font-bold tracking-wide">Customized paragraph text</p>
-```
-
-Visit `/typography-demo` in your browser to see the complete typography system showcase.
 
 ## License
 
