@@ -5,7 +5,7 @@ A modern, responsive personal CV/resume website built with Next.js, TypeScript, 
 ## Features
 
 - Clean, responsive design
-- Built with Next.js 14
+- Built with Next.js 15
 - Styled with TailwindCSS
 - UI components from Radix UI
 - TypeScript for type safety
@@ -81,18 +81,65 @@ The project can be easily deployed to Vercel, Netlify, or any other platform tha
 
 ## GitHub Avatar Integration
 
-This website includes a feature that automatically pulls your profile picture from GitHub:
+The site has a dedicated avatar workflow that updates both the visible avatar and the favicon.
 
-1. The avatar displayed next to your name comes directly from your GitHub profile
-2. When you update your GitHub profile picture, your website avatar updates automatically
-3. The website's favicon is also set to your GitHub profile picture
-4. A local copy of your GitHub avatar is stored for use as the favicon
+### Intent
 
-To configure your GitHub username:
+- Keep profile identity in sync with GitHub without manually replacing image assets.
+- Reuse the same source image for header avatar and browser favicon.
 
-1. Open `app/page.tsx`
-2. Find the line with `const githubUsername = "frankwrk";`
-3. Replace `frankwrk` with your own GitHub username
+### Architecture
+
+- `app/page.tsx`: defines `githubUsername` and initializes `useGitHubAvatar(githubUsername)` on page load.
+- `components/GitHubAvatar.tsx`: renders the header avatar by calling `fetchGitHubProfile(username)` and using `avatar_url`.
+- `lib/github.ts`: calls `https://api.github.com/users/${username}` with `next: { revalidate: 3600 }` and returns a fallback profile (`/placeholder.svg?height=48&width=48`) on API failure.
+- `app/api/github-avatar/route.ts`: downloads the avatar, writes `public/github-avatar.png` and `public/favicon.ico`, then returns JSON containing `avatarUrl` and `faviconUrl`.
+- `hooks/useGitHubAvatar.ts`: calls `/api/github-avatar?username=<username>` and updates favicon link elements in `document.head`.
+
+### Public Interface
+
+Endpoint:
+
+```http
+GET /api/github-avatar?username=<github-username>
+```
+
+Success response:
+
+```json
+{
+  "message": "Avatar downloaded successfully",
+  "avatarUrl": "/github-avatar.png",
+  "faviconUrl": "/favicon.ico"
+}
+```
+
+Error responses:
+
+- `400` when `username` query param is missing.
+- `404` when no avatar URL is available.
+- `500` for avatar download/write failures or internal errors.
+
+### Configuration
+
+To set your GitHub identity:
+
+1. Open `app/page.tsx`.
+2. Find `const githubUsername = "frankwrk";`.
+3. Replace `"frankwrk"` with your GitHub username.
+
+### Operational Constraints And Pitfalls
+
+- The API route writes files to `public/` at runtime. In environments with ephemeral filesystems, generated `favicon.ico` and `github-avatar.png` may not persist across deploys/restarts.
+- `GitHubAvatar` and `useGitHubAvatar` are separate flows: `GitHubAvatar` reads `profile.avatar_url` directly, while `useGitHubAvatar` primarily handles favicon refresh plus local file generation through the API route.
+- GitHub profile fetches are cached/revalidated hourly (`revalidate: 3600`), so upstream avatar changes may not appear immediately in all paths.
+
+### Troubleshooting Runbook
+
+- Symptom: avatar does not appear in the header. Action: verify `githubUsername` in `app/page.tsx` and check browser console for `Failed to load GitHub profile` from `components/GitHubAvatar.tsx`.
+- Symptom: favicon does not update. Action: call `/api/github-avatar?username=<username>` directly, confirm `200` with `faviconUrl`, then hard refresh.
+- Symptom: API route returns `500`. Action: inspect server logs for `Error in GitHub avatar API`, then validate outbound access to `api.github.com` and the returned `avatar_url` host.
+- Symptom: placeholder avatar is shown. Action: treat as GitHub fetch fallback from `lib/github.ts` and verify network access plus GitHub API rate-limit status.
 
 ## Typography System
 
