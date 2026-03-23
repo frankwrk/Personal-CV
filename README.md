@@ -75,9 +75,109 @@ Benefits of Turbopack:
 - More efficient hot module replacement (HMR)
 - Lower memory usage
 
+## Developer Preview Routes
+
+The repository includes dedicated showcase routes for design systems and theme behavior:
+
+- `/typography-demo`: typography scale and utility classes.
+- `/new-york-demo`: "New York Terminal" theme overview and entry point to design demos.
+- `/terminal-ui`: terminal-inspired component showcase.
+- `/color-palette`: color palette and CSS variable preview.
+
+These routes are implemented in `app/typography-demo/page.tsx`, `app/new-york-demo/page.tsx`, `app/terminal-ui/page.tsx`, and `app/color-palette/page.tsx`.
+
 ## Deployment
 
 The project can be easily deployed to Vercel, Netlify, or any other platform that supports Next.js.
+
+## Portfolio Content Workflow
+
+The homepage portfolio and social-proof experiences are data-driven and split across `app/page.tsx`, `components/ProjectModal.tsx`, and `components/TestimonialCarousel.tsx`.
+
+### Intent
+
+- Keep project cards, modal details, and testimonial content easy to update without touching multiple components.
+- Reuse one selected project state across the hero card and full-detail modal.
+- Keep carousel interactions lightweight and fully client-side.
+
+### Architecture
+
+- `app/page.tsx` defines `projects` and `workExperiences`, tracks `activeProject`, and opens `ProjectModal`.
+- `components/ProjectModal.tsx` renders overview/challenge/solution/process/outcome sections conditionally.
+- `components/TestimonialCarousel.tsx` stores a local `testimonials` array and rotates with wrapped index math.
+- Project images are served from `/public` and referenced by each project's `image` field.
+
+### Data Contracts
+
+`ProjectModal` expects a `project` object with:
+
+```ts
+{
+  id: number;
+  title: string;
+  category: string;
+  image: string;
+  description: string;
+  challenge?: string;
+  solution?: string;
+  process?: string;
+  outcome?: string;
+}
+```
+
+`TestimonialCarousel` uses:
+
+```ts
+{
+  id: number;
+  name: string;
+  company: string;
+  text: string;
+}
+```
+
+### Update Workflow
+
+1. Update the `projects` array in `app/page.tsx` (title, category, image, and narrative fields).
+2. Add or replace related image assets in `public/` and keep the `image` path aligned.
+3. Update testimonials in `components/TestimonialCarousel.tsx`.
+4. Run `npm run dev:turbo`, then verify:
+   - project switching in the top card,
+   - `View Details` modal content on desktop and mobile,
+   - testimonial previous/next controls.
+
+### Operational Constraints And Pitfalls
+
+- Modal sections (`Challenge`, `Solution`, `Process`, `Outcome`) render only when the field is truthy. Empty strings intentionally hide those blocks.
+- `TestimonialCarousel` assumes at least one testimonial. An empty array breaks index-based rendering.
+- `MobileMenu` currently contains placeholder contact and social URLs (`your.email@example.com`, `yourprofile`, `yourusername`). Update these separately from header links in `app/page.tsx`.
+- `ContactFormModal` currently renders a visual form only; no submit handler or backend integration is wired.
+
+### Troubleshooting Runbook
+
+- Symptom: modal opens but appears clipped on small screens. Action: verify the overlay container in `components/ProjectModal.tsx` still uses `max-h-[90vh] overflow-auto` and `items-start md:items-center`.
+- Symptom: modal shows blank detail sections. Action: populate `challenge`, `solution`, `process`, and `outcome` in the corresponding project object.
+- Symptom: testimonial arrows fail or content is undefined. Action: confirm `testimonials` in `components/TestimonialCarousel.tsx` is non-empty and each entry has `name`, `company`, and `text`.
+- Symptom: mobile menu links still point to placeholders. Action: replace all placeholder href values in `components/MobileMenu.tsx`.
+
+## Theme State And Client Component Boundaries
+
+### Architecture
+
+- `app/layout.tsx` wraps the app with `ThemeProvider` from `contexts/ThemeContext.tsx`.
+- `ThemeProvider` persists the selected theme in `localStorage` under the key `theme`, updates `<html>` classes (`light`/`dark`), and sets `data-theme`.
+- `useTheme()` throws an error if called outside `ThemeProvider`.
+
+### Operational Constraints And Pitfalls
+
+- Components that use React hooks or browser APIs must be client components. This includes `app/page.tsx`, `components/ProjectModal.tsx`, `components/TestimonialCarousel.tsx`, and `components/ColorPaletteShowcase.tsx`.
+- If a component using hooks is missing `"use client";`, Next.js can fail build/runtime in App Router.
+
+### Troubleshooting Runbook
+
+- Symptom: `useTheme must be used within a ThemeProvider`. Action: ensure the component tree is rendered under `ThemeProvider` in `app/layout.tsx`.
+- Symptom: light/dark mode does not persist after reload. Action: confirm browser storage is available and `localStorage["theme"]` is not blocked/cleared.
+- Symptom: hook-related App Router error for a UI component. Action: add `"use client";` to that file and keep hook usage out of server components.
 
 ## GitHub Avatar Integration
 
