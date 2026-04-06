@@ -187,6 +187,94 @@ You can also use utility classes for font weights and letter spacing:
 
 Visit `/typography-demo` in your browser to see the complete typography system showcase.
 
+## Application Architecture And Runbooks
+
+### High-Level Runtime Architecture
+
+- `app/layout.tsx` is the root shell. It mounts `ThemeProvider` and loads global style layers:
+  - `app/globals.css`
+  - `app/typography.css`
+  - `app/new-york-theme.css`
+- `app/page.tsx` is the main portfolio page and owns most UI state:
+  - active project (`activeProject`)
+  - active work experience (`activeExperience`)
+  - modal and mobile menu visibility
+  - project card height sync with the right column
+- `contexts/ThemeContext.tsx` is the app-wide theme state owner. It:
+  - persists theme in `localStorage` under key `theme`
+  - toggles document classes on `<html>` (`dark` / `light`)
+  - sets `data-theme` on `<html>` for CSS targeting
+
+### Theme System: Public Interface And Constraints
+
+Interface used by components:
+
+```ts
+const { theme, toggleTheme, setTheme } = useTheme();
+```
+
+Theme values:
+
+- `"light"`
+- `"dark"`
+- `"system"` (accepted type, but currently not mapped to OS preference)
+
+Current behavior constraints from `contexts/ThemeContext.tsx`:
+
+- `toggleTheme()` switches only between `"light"` and `"dark"`.
+- Class application is effectively binary: `"dark"` gets `dark`, any other value gets `light`.
+- If you call `setTheme("system")`, the saved value becomes `"system"` but the applied class still resolves to `light`.
+
+### Content Ownership Map (What To Edit For Portfolio Changes)
+
+Main page content lives in `app/page.tsx`:
+
+- Header identity and social links (desktop)
+- `projects` array (project card + modal payload)
+- `workExperiences` array
+- GitHub username used by avatar hook (`const githubUsername = "frankwrk"`)
+
+Additional content owners:
+
+- `components/TestimonialCarousel.tsx`: testimonial text and attribution.
+- `components/MobileMenu.tsx`: mobile-only contact/social links.
+- `components/ContactFormModal.tsx`: contact modal UI labels and fields.
+
+Important synchronization rule:
+
+- Desktop header links and mobile drawer links are configured in different files (`app/page.tsx` vs `components/MobileMenu.tsx`). Keep both updated together to avoid inconsistent contact info.
+
+### Demo Routes And What They Cover
+
+- `/new-york-demo` (`app/new-york-demo/page.tsx`): theme showcase and navigation entry point.
+- `/terminal-ui` (`app/terminal-ui/page.tsx`): terminal-styled component patterns from `components/TerminalUIShowcase.tsx`.
+- `/color-palette` (`app/color-palette/page.tsx`): color token showcase from `components/ColorPaletteShowcase.tsx`.
+- `/typography-demo` (`app/typography-demo/page.tsx`): typography utility class demonstration.
+
+### Operational Constraints And Pitfalls
+
+- Contact form is currently presentational only:
+  - `components/ContactFormModal.tsx` renders `<form>` fields and a submit button.
+  - No submit handler or API route is wired, so submissions do not persist or send notifications.
+- Project modal sections are conditional:
+  - `Challenge`, `Solution`, `Process`, and `Outcome` only render when corresponding fields are non-empty.
+  - Empty strings in `projects` hide those sections by design.
+- Mobile menu currently contains placeholder links in `components/MobileMenu.tsx` (`your.email@example.com`, `yourprofile`, `yourusername`, etc.).
+  - If left unchanged, mobile users will see different contact destinations than desktop users.
+
+### Troubleshooting Runbook
+
+- Symptom: theme toggle appears to work inconsistently across routes.  
+  Action: verify the app is wrapped in `ThemeProvider` (`app/layout.tsx`) and confirm `localStorage.theme` plus `<html>` class/state (`dark` or `light`).
+- Symptom: selecting `"system"` theme does not follow OS dark mode.  
+  Action: expected with current implementation; `ThemeContext` does not evaluate `prefers-color-scheme`.
+- Symptom: project modal shows only title/category/overview.  
+  Action: check `projects` entries in `app/page.tsx` and populate `challenge`, `solution`, `process`, `outcome`.
+- Symptom: mobile contact links are wrong while desktop links are correct.  
+  Action: update `components/MobileMenu.tsx` to match the social/contact URLs in `app/page.tsx`.
+- Symptom: contact form "Send Message" does nothing observable.  
+  Action: expected until an `onSubmit` flow and backend endpoint are implemented.
+
 ## License
 
 [MIT](LICENSE)
